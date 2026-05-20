@@ -1,0 +1,152 @@
+# Analiza Techniczna Biblioteki `react-azure-maps`
+
+Dokument ten zawiera szczegółową analizę architektury, jakości kodu oraz potencjalnych problemów w bibliotece `react-azure-maps` (wrapperze dla Azure Maps Web SDK). Przedstawiono również propozycję kompletnego przepisywania (rewrite) biblioteki z wykorzystaniem nowoczesnych wzorców React.
+
+---
+
+## 1. Jak działa biblioteka obecnie?
+
+Biblioteka stanowi deklaratywny wrapper wokół imperatywnego API biblioteki `azure-maps-control` (Azure Maps Web SDK). Opiera się na systemie **React Context**:
+1. **`AzureMapsProvider`**: Udostępnia globalny stan mapy (referencję `mapRef` do instancji mapy Azure oraz flagę `isMapReady`) dla wszystkich komponentów potomnych.
+2. **`AzureMap`**: Komponent główny, który inicjalizuje nową mapę w elemencie DOM (kontenerze `div`) i zapisuje jej referencję w kontekście.
+3. **Komponenty potomne (np. `AzureMapHtmlMarker`, `AzureMapPopup`, `AzureMapDataSourceProvider`)**: Odczytują `mapRef` z kontekstu i imperatywnie rejestrują się na mapie (dodawanie markerów, popupów, źródeł danych) przy użyciu pomocniczych hooków takich jak `useCheckRef`.
+4. **`AzureMapDataSourceProvider` / `AzureMapVectorTileSourceProvider`**: Tworzą źródło danych (DataSource) i udostępniają je kolejnemu podkontekstowi (`AzureMapDataSourceContext`), z którego korzystają komponenty warstw (`AzureMapLayerProvider`) i obiektów (`AzureMapFeature`).
+
+---
+
+## 2. Krytyczne problemy i antywzorce (Miejsca do poprawy)
+
+Podczas szczegółowej analizy kodu źródłowego zidentyfikowano szereg poważnych problemów architektonicznych i błędów w implementacji:
+
+### A. Ewaluacja stanu początkowego przy każdym renderowaniu (Wycieki pamięci)
+W wielu hookach i komponentach instancje klas SDK Azure są tworzone bezpośrednio wewnątrz `useState` bez funkcji inicjalizacyjnej.
+*Przykład z [AzureMapHtmlMarker.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMapMarkers/AzureMapHtmlMarker/AzureMapHtmlMarker.tsx#L11-L16):*
+```tsx
+const [markerRef] = useState<atlas.HtmlMarker>(
+  new atlas.HtmlMarker({
+    ...options,
+    htmlContent: markerContent && renderToStaticMarkup(markerContent)
+  })
+)
+```
+**Problem:** Wyrażenie `new atlas.HtmlMarker(...)` jest ewaluowane i wywoływane **przy każdym renderze** komponentu, mimo że React bierze pod uwagę tylko wynik z pierwszego renderu. Powoduje to powstawanie nieużywanych obiektów w pamięci i może prowadzić do poważnych wycieków pamięci oraz problemów z wydajnością.
+
+### B. Broken Reactivity / Ignorowanie Zależności w Hookach
+Pomocniczy hook `useCheckRef` służy do rejestrowania obiektów na mapie po jej załadowaniu. Zawiera on jednak poważny błąd naruszający zasady Reacta (*exhaustive-deps*).
+*Definicja z [useCheckRef.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/hooks/useCheckRef.tsx#L3-L13):*
+```tsx
+export function useCheckRef<T, T1>(
+  dep: T | null,
+  on: T1 | null,
+  callback: (dep: T, on: T1) => void
+) {
+  useEffect(() => {
+    if (dep && on) {
+      return callback(dep, on)
+    }
+  }, [on]) // <--- Ignoruje 'dep' (czyli mapRef/dataSourceRef)
+}
+```
+**Problem:** Ponieważ tablica zależności zawiera tylko `[on]` (np. referencję markera/popupa), to jeśli `dep` (referencja mapy `mapRef` lub źródła danych `dataSourceRef`) zmieni się lub zostanie załadowana asynchronicznie po zamontowaniu komponentu potomnego, efekt się **nie uruchomi** i obiekt nigdy nie zostanie dodany do mapy! 
+Jest to bardzo krucha architektura, która działa poprawnie tylko przy idealnym timingu renderowania (dzięki warunkowemu renderowaniu `{isMapReady && children}`).
+
+### C. Static Rendering (Brak dynamicznego stanu wewnątrz markerów/popupów)
+Komponenty HTML Marker i Popup renderują zawartość React za pomocą `renderToStaticMarkup`.
+*Przykład z [useCreateAzureMapPopup.ts](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMapPopup/useCreateAzureMapPopup.ts#L13-L15):*
+```tsx
+const [popupRef] = useState<atlas.Popup>(
+  new atlas.Popup({ ...options, content: renderToStaticMarkup(popupContent) })
+)
+```
+**Problem:** `renderToStaticMarkup` konwertuje drzewo komponentów React na statyczny ciąg znaków HTML (string). 
+* Powoduje to **całkowite odcięcie** reaktywności Reacta wewnątrz markerów i popupów.
+* Zdarzenia typu `onClick` (np. `<button onClick={handleClick}>`) zadeklarowane w React nie będą działać.
+* Stany, efekty (`useEffect`), konteksty czy subskrypcje wewnątrz komponentów przekazanych do `popupContent` lub `markerContent` są bezużyteczne.
+
+### D. Krucha obsługa zdarzeń cyklu życia mapy
+W [useCreateAzureMapPopup.ts](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMapPopup/useCreateAzureMapPopup.ts#L18-L20) widzimy:
+```tsx
+useCheckRef<MapType, MapType>(mapRef, mapRef, mref => {
+  mref.events.addOnce('ready', () => mref.popups.add(popupRef))
+})
+```
+**Problem:** Jeśli popup zostanie zamontowany dynamicznie już **po** tym, jak mapa odpaliła zdarzenie `'ready'` (co jest standardem w dynamicznych aplikacjach SPA), zdarzenie to nigdy więcej się nie wydarzy, a popup nigdy nie zostanie dodany do mapy.
+
+### E. Niedeclarative API dla warstw (Layers)
+Komponent `AzureMapLayerProvider` (z [AzureMapLayerContext.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/contexts/AzureMapLayerContext.tsx#L10-L33)) nie renderuje żadnych dzieci:
+```tsx
+return (
+  <Provider value={{ layerRef }}></Provider>
+)
+```
+Jest on używany jako element rejestrujący warstwę na mapie. W React oczekuje się podejścia komponentowego (np. `<AzureMapSymbolLayer options={...} />`), a nie pustych providerów kontekstu, które służą jedynie jako wywoływacze efektów ubocznych.
+
+---
+
+## 3. Strategia Kompletnego Przepisywania (Rewrite)
+
+Gdybyśmy zdecydowali się napisać bibliotekę od nowa, moglibyśmy stworzyć nowoczesny, w pełni reaktywny, wydajny i bezbłędny wrapper. Oto kluczowe założenia nowej architektury:
+
+### A. Implementacja React Portals dla markerów i popupów
+Zamiast generować statyczny HTML za pomocą `renderToStaticMarkup`, powinniśmy renderować interaktywne drzewo Reacta bezpośrednio do elementów DOM tworzonych przez Azure Maps SDK przy użyciu `ReactDOM.createPortal`.
+
+**Jak by to działało:**
+1. Tworzymy kontener DOM: `const container = document.createElement('div')`.
+2. Przekazujemy ten kontener do opcji markera/popupa w Azure SDK: `new atlas.HtmlMarker({ htmlContent: container })`.
+3. W komponencie React zwracamy portal:
+   ```tsx
+   return ReactDOM.createPortal(children, container)
+   ```
+Dzięki temu komponenty wewnątrz popupów i markerów zachowują pełny stan React, obsługę zdarzeń, dostęp do Context API oraz wsparcie dla animacji.
+
+### B. Leniwa (Lazy) Inicjalizacja i Poprawny Cykl Życia Zasobów
+Klasy Azure Maps powinny być tworzone w sposób leniwy lub kontrolowany w `useEffect` / `useMemo`, a tablice zależności muszą w pełni odzwierciedlać używane zmienne.
+
+```tsx
+// Poprawny wzorzec inicjalizacji klasy bez wywoływania jej przy każdym renderze:
+const markerRef = useRef<atlas.HtmlMarker | null>(null);
+
+if (!markerRef.current) {
+  markerRef.current = new atlas.HtmlMarker(options);
+}
+```
+
+Dodatkowo, każdy efekt dodający obiekt do mapy lub źródła danych musi zwracać funkcję czyszczącą (cleanup), która bezwzględnie usuwa obiekt:
+```tsx
+useEffect(() => {
+  if (!mapRef || !markerRef.current) return;
+  
+  const marker = markerRef.current;
+  mapRef.markers.add(marker);
+  
+  return () => {
+    mapRef.markers.remove(marker);
+  };
+}, [mapRef]);
+```
+
+### C. Deklaratywne komponenty warstw zamiast pustych Providerów
+Zamiast generycznego `AzureMapLayerProvider`, nowa biblioteka powinna eksportować dedykowane komponenty dla każdego typu warstwy:
+* `<AzureMapSymbolLayer />`
+* `<AzureMapLineLayer />`
+* `<AzureMapPolygonLayer />`
+* itp.
+
+Komponenty te nie potrzebowałyby własnych providerów (chyba że udostępniają pod-referencje), a jedynie konsumowałyby kontekst mapy i źródła danych (DataSource) w czysty sposób.
+
+### D. Zastąpienie przestarzałych zależności i odświeżenie build-systemu
+1. **Usunięcie `guid-typescript`**: Zamiast zewnętrznej biblioteki generującej ID, możemy użyć standardowego hooka React 18+ `useId()` lub wbudowanego w przeglądarkę `crypto.randomUUID()`.
+2. **Modernizacja Bundlera**: Zastąpienie starego Rollupa z przestarzałymi wtyczkami oraz Parcel v1 nowoczesnym narzędziem takim jak **tsup** (opartym na esbuild) lub nowym Rollupem z obsługą ES Modules i automatycznym generowaniem typów `.d.ts`.
+3. **Wsparcie dla React 19 i Concurrent Features**: Wykorzystanie nowości takich jak hook `use` do pobierania kontekstów czy asynchronicznych przejść stanu.
+
+---
+
+## Podsumowanie i Rekomendacja
+
+Biblioteka `react-azure-maps` w obecnej formie posiada **poważne antywzorce architektoniczne** oraz bugi reaktywności, z których najpoważniejszymi są:
+1. Brak obsługi dynamicznych zdarzeń i stanów w markerach/popupach (static HTML rendering).
+2. Wycieki pamięci przez instancjonowanie klas Azure w procesie renderowania Reacta.
+3. Błędne hooki synchronizacyjne ignorujące zmiany referencji mapy.
+
+**Rekomendacja:** 
+Zdecydowanie warto rozważyć **kompletny rewrite** (przepisanie) biblioteki lub stworzenie jej własnej uproszczonej wersji w projekcie (jeśli zakres użycia Azure Maps jest ograniczony), skupiając się na architekturze opartej o **React Portals** oraz poprawnej reaktywności hooków.

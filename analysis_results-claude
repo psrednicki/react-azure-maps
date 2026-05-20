@@ -1,0 +1,464 @@
+# Dogłębna Analiza Biblioteki `react-azure-maps` — Propozycja Kompletnego Rewrite'u
+
+Przeanalizowałem każdy plik źródłowy biblioteki. Poniżej prezentuję moją analizę — od tego jak działa, przez wszystkie zidentyfikowane problemy, po konkretny plan rewrite'u.
+
+---
+
+## 1. Jak działa biblioteka — Architektura
+
+```mermaid
+graph TD
+    A["AzureMapsProvider"] -->|"udostępnia mapRef, isMapReady"| B["AzureMap"]
+    B -->|"tworzy atlas.Map, rejestruje ready"| C["DOM div#mapId"]
+    B -->|"isMapReady && children"| D["AzureMapDataSourceProvider"]
+    B -->|"isMapReady && children"| E["AzureMapHtmlMarker"]
+    B -->|"isMapReady && children"| F["AzureMapPopup"]
+    D -->|"udostępnia dataSourceRef"| G["AzureMapLayerProvider"]
+    D -->|"udostępnia dataSourceRef"| H["AzureMapFeature"]
+    
+    style A fill:#4a90d9,color:white
+    style B fill:#e67e22,color:white
+    style D fill:#27ae60,color:white
+```
+
+### Flow danych:
+
+1. **`AzureMapsProvider`** — tworzy `useState` z `mapRef: null` i `isMapReady: false`, eksponuje settery przez Context
+2. **`AzureMap`** — w `useEffect([], [])` tworzy `new atlas.Map(mapId, options)`, wywołuje `setMapRef()`. Przez `useCheckRef` nasłuchuje na `mapRef` i dodaje listener `'ready'`, po czym ustawia `setMapReady(true)`
+3. **Conditional rendering** — `{isMapReady && children}` blokuje montowanie dzieci dopóki mapa nie jest gotowa
+4. **`AzureMapDataSourceProvider`** — w `useState` (nie lazy!) tworzy `new atlas.source.DataSource(id, options)`, przez `useCheckRef` dodaje go do mapy
+5. **`AzureMapLayerProvider`** — `useAzureMapLayer` odczytuje konteksty mapy i datasource, przez `constructLayer` tworzy instancję warstwy (switch na typie stringa), dodaje ją do mapy
+6. **`AzureMapFeature`** — tworzy geometrię (`atlas.data.Point` itp.) i dodaje do datasource jako Feature lub Shape
+7. **Markery/Popupy** — tworzą instancje SDK w `useState`, renderują content przez `renderToStaticMarkup` (⚠️ statyczny HTML)
+
+---
+
+## 2. Zidentyfikowane Problemy — Rankingi Krytyczności
+
+### 🔴 KRYTYCZNE (P0)
+
+---
+
+#### 2.1 Wyciek pamięci: Instancje SDK tworzone przy każdym renderze
+
+Pliki: [AzureMapHtmlMarker.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMapMarkers/AzureMapHtmlMarker/AzureMapHtmlMarker.tsx#L11-L16), [AzureMapDataSourceContext.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/contexts/AzureMapDataSourceContext.tsx#L35-L37), [AzureMapVectorTileSourceProvider.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/contexts/AzureMapVectorTileSourceProvider.tsx#L27-L29), [useCreateAzureMapPopup.ts](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMapPopup/useCreateAzureMapPopup.ts#L13-L15)
+
+```tsx
+// ❌ Obecne — new atlas.HtmlMarker() wywoływane PRZY KAŻDYM renderze
+const [markerRef] = useState<atlas.HtmlMarker>(
+  new atlas.HtmlMarker({...options, htmlContent: renderToStaticMarkup(markerContent)})
+)
+
+// ✅ Poprawne — lazy initializer
+const [markerRef] = useState(() => new atlas.HtmlMarker({...}))
+// lub lepiej: useRef + warunkowe tworzenie
+```
+
+> [!CAUTION]
+> `useState(wartość)` ewaluuje wyrażenie przy **każdym** renderze, ale React zachowuje tylko wynik z pierwszego. Każde kolejne `new atlas.HtmlMarker(...)` tworzy ghost-obiekt, który nigdy nie jest zwracany, ale może alokować zasoby wewnętrzne SDK (DOM, listenery). Dotyczy **6 miejsc** w kodzie.
+
+---
+
+#### 2.2 `useCheckRef` — tykająca bomba w tablicy zależności
+
+Plik: [useCheckRef.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/hooks/useCheckRef.tsx#L3-L13)
+
+```tsx
+export function useCheckRef<T, T1>(
+  dep: T | null,     // np. mapRef
+  on: T1 | null,     // np. dataSourceRef
+  callback: (dep: T, on: T1) => void
+) {
+  useEffect(() => {
+    if (dep && on) {
+      return callback(dep, on)
+    }
+  }, [on]) // ❌ brakuje dep i callback!
+}
+```
+
+**Konsekwencje:**
+- Jeśli `mapRef` zmieni się po zamontowaniu komponentu, callback **nie odpali się ponownie** — obiekt nigdy nie trafi na mapę
+- `callback` nie jest w tablicy zależności — closure może zawierać stale referencje; ale dodanie go bez `useCallback` spowodowałoby nieskończoną pętlę
+- **To działa "przez przypadek"** dzięki: (a) warunkowemu renderowaniu `{isMapReady && children}`, które gwarantuje, że mapRef jest już ustawiony gdy dzieci się montują, (b) faktowi, że mapRef nigdy się nie zmienia po inicjalizacji
+
+> [!WARNING]
+> Każda próba refaktoryzacji tego hooka (np. dodanie `dep` do tablicy zależności) natychmiast ujawni problemy z duplikacją efektów, bo `callback` nie jest stabilny (tworzony inline w każdym renderze).
+
+---
+
+#### 2.3 `renderToStaticMarkup` — martwe drzewo React w markerach i popupach
+
+Pliki: [AzureMapHtmlMarker.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMapMarkers/AzureMapHtmlMarker/AzureMapHtmlMarker.tsx#L14), [useCreateAzureMapPopup.ts](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMapPopup/useCreateAzureMapPopup.ts#L14)
+
+**Co tracisz:**
+| Funkcjonalność | Z `renderToStaticMarkup` | Z React Portals |
+|---|---|---|
+| `onClick`, `onHover` w JSX | ❌ Nie działa | ✅ Działa |
+| `useState` / `useEffect` wewnątrz | ❌ Nie działa | ✅ Działa |
+| Kontekst React (np. theme, i18n) | ❌ Odcięty | ✅ Przepływa |
+| Animacje (Framer Motion, CSS transitions) | ❌ Nie działa | ✅ Działa |
+| Re-render przy zmianie stanu rodzica | ❌ Wymaga pełnego `setOptions()` | ✅ Automatyczny |
+
+---
+
+#### 2.4 Wyścig zdarzeń w Popup: `addOnce('ready')` po gotowości mapy
+
+Plik: [useCreateAzureMapPopup.ts](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMapPopup/useCreateAzureMapPopup.ts#L18-L20)
+
+```tsx
+useCheckRef<MapType, MapType>(mapRef, mapRef, mref => {
+  mref.events.addOnce('ready', () => mref.popups.add(popupRef))
+})
+```
+
+> [!CAUTION]
+> Jeśli popup montuje się dynamicznie (np. po kliknięciu) **po** tym, jak mapa już wystrzelila event `'ready'`, to `addOnce('ready')` nigdy się nie odpali → popup nigdy nie trafi na mapę. Jest to **silent failure** — żadnego błędu, po prostu nic się nie dzieje.
+
+---
+
+### 🟠 POWAŻNE (P1)
+
+---
+
+#### 2.5 Nieszczelne typy — `any` escape hatches
+
+Plik: [types.ts](file:///c:/Users/venos/Projects/react-azure-maps/src/types.ts)
+
+```tsx
+events?: IAzureMapEvent | any           // L59 — IAzureMap
+events?: IAzureMapDataSourceEvent | any // L168 — DataSource  
+events?: IAzureMapLayerEvent | any       // L224 — Layer
+lifecycleEvents?: IAzureMapLifecycleEvent | any // L226
+export type AzureSetCameraOptions = (...) | any  // L350
+```
+
+`T | any` jest **zawsze** uproszczane do `any` przez TypeScript. Te union types są bezcelowe — kompilator nie wyłapie żadnego błędu w eventach. To tak jakby w ogóle nie było typów.
+
+---
+
+#### 2.6 `IAzureLayerStatefulProviderOptions` — mega-interfejs z konfliktami
+
+Plik: [types.ts](file:///c:/Users/venos/Projects/react-azure-maps/src/types.ts#L202-L218)
+
+```tsx
+export interface IAzureLayerStatefulProviderOptions
+  extends SymbolLayerOptions,
+    HeatMapLayerOptions,
+    ImageLayerOptions,
+    LineLayerOptions,
+    PolygonExtrusionLayerOptions,
+    PolygonLayerOptions,
+    TileLayerOptions,
+    BubbleLayerOptions,
+    LayerOptions {
+  opacity: HeatMapLayerOptions['opacity'] & ImageLayerOptions['opacity'] & ...
+  color: HeatMapLayerOptions['color'] & BubbleLayerOptions['color']
+  ...
+}
+```
+
+**Problem:** Jeden interfejs obsługuje 8+ typów warstw. Rozszerzenie wszystkich naraz powoduje:
+- Konflikty nazw propertek (stąd ręczne intersection `&` na `opacity`, `color`, `radius`)
+- IntelliSense pokazujący **setki** propertek z różnych typów warstw jednocześnie
+- Brak discriminated union — nie wiesz które opcje pasują do jakiego typu warstwy
+
+---
+
+#### 2.7 Brak cleanup eventów w kilku miejscach
+
+Plik: [AzureMap.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMap/AzureMap.tsx#L95-L97)
+
+```tsx
+for (const eventType in events) {
+  mref.events.add(eventType as any, events[eventType])
+}
+// ❌ Brak odpowiadającego events.remove w cleanup!
+```
+
+Przy re-mount komponentu mapy, stare listenery nie są usuwane → event handler fire N razy po N re-mountach.
+
+---
+
+#### 2.8 `AzureMapLayerProvider` renderuje puste `<Provider>` bez children
+
+Plik: [AzureMapLayerContext.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/contexts/AzureMapLayerContext.tsx#L26-L32)
+
+```tsx
+return (
+  <Provider value={{ layerRef }}></Provider>  // ← nigdy nie renderuje children
+)
+```
+
+Ten komponent jest **imperatywnym efektem ubocznym udającym komponent React**. Jedyne co robi to uruchamia `useAzureMapLayer` hook i nigdy nie renderuje żadnego UI. Context Provider bez konsumentów jest bezcelowy.
+
+---
+
+### 🟡 UMIARKOWANE (P2)
+
+---
+
+#### 2.9 Zależność `guid-typescript` — zbędna
+
+Plik: [package.json](file:///c:/Users/venos/Projects/react-azure-maps/package.json#L128)
+
+```json
+"dependencies": {
+  "guid-typescript": "^1.0.9"  // jedyna runtime dependency!
+}
+```
+
+Jedyne użycie to generowanie ID mapy w [AzureMap.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMap/AzureMap.tsx#L35). Można zastąpić:
+- `crypto.randomUUID()` (wszystkie nowoczesne przeglądarki)
+- `React.useId()` (React 18+)
+- `Math.random().toString(36).slice(2)` — jeszcze prostsze
+
+---
+
+#### 2.10 Przestarzały toolchain
+
+| Element | Obecny | Rekomendowany |
+|---|---|---|
+| TypeScript | `^4.1.2` | `^5.5+` |
+| Bundler | Rollup 2 + Babel + terser | `tsup` (esbuild) lub Rollup 4 |
+| Linter | `tslint.json` (deprecated!) + eslint 7 | `eslint 9` + `@typescript-eslint` |
+| Preview | `parcel-bundler@1.12.3` (Parcel v1, abandonware) | Vite |
+| CI | `.travis.yml` | GitHub Actions |
+| Target | `es5` | `es2020+` (IE jest martwe) |
+| Node min | `>=8.0.0` | `>=18` |
+
+---
+
+#### 2.11 Brak obsługi SSR / React Server Components
+
+`renderToStaticMarkup` jest synchroniczny i działa tylko client-side. Żaden komponent nie sprawdza `typeof window`. Import `azure-maps-control` (który wymaga DOM) na poziomie modułu crashuje przy SSR.
+
+---
+
+#### 2.12 Testy: wysoki coupling do implementacji, niski coverage logiki
+
+Testy w [AzureMap.test.tsx](file:///c:/Users/venos/Projects/react-azure-maps/src/components/AzureMap/AzureMap.test.tsx) mockują prawie wszystko (`useCreateSprites`, `useCreateMapControls`, `guid-typescript`) i sprawdzają głównie czy `jest.fn()` został wywołany — **nie testują zachowania** z perspektywy użytkownika.
+
+Brak testów na:
+- Dynamiczne montowanie/odmontowanie markerów i warstw
+- Race condition z `'ready'` event
+- Zmiana `collection` w DataSource
+- Concurrent re-rendering
+
+---
+
+## 3. Propozycja Architektury Rewrite'u
+
+### 3.1 Struktura plików
+
+```
+src/
+├── core/
+│   ├── AzureMapProvider.tsx      # Globalny provider z lazy-init mapy
+│   ├── AzureMapContext.ts        # Tylko typowany kontekst + useMap()
+│   └── useMapReady.ts            # Hook gwarantujący gotowość mapy
+├── components/
+│   ├── AzureMap.tsx              # Kontener mapy z ref forwarding
+│   ├── Marker.tsx                # HTML Marker z React Portal
+│   ├── Popup.tsx                 # Popup z React Portal
+│   ├── DataSource.tsx            # Provider datasource
+│   └── Feature.tsx               # Deklaratywny feature
+├── layers/                       # Dedykowane komponenty per typ warstwy
+│   ├── SymbolLayer.tsx
+│   ├── LineLayer.tsx
+│   ├── PolygonLayer.tsx
+│   ├── HeatMapLayer.tsx
+│   ├── BubbleLayer.tsx
+│   ├── TileLayer.tsx
+│   ├── ImageLayer.tsx
+│   └── PolygonExtrusionLayer.tsx
+├── controls/
+│   ├── ZoomControl.tsx
+│   ├── CompassControl.tsx
+│   └── ...
+├── hooks/
+│   ├── useMap.ts                 # Bezpieczny dostęp do mapRef
+│   └── useMapEvent.ts           # Typowany event handler
+└── types/
+    ├── events.ts                 # Discriminated event types
+    ├── layers.ts                 # Per-layer options (nie mega-interfejs)
+    └── index.ts
+```
+
+---
+
+### 3.2 Kluczowe wzorce nowej architektury
+
+#### A. React Portals zamiast `renderToStaticMarkup`
+
+```tsx
+// ✅ Nowy Marker z pełną reaktywnością
+const Marker = ({ children, position, options, events }: MarkerProps) => {
+  const map = useMap()
+  const containerRef = useRef(document.createElement('div'))
+  const markerRef = useRef<atlas.HtmlMarker | null>(null)
+
+  // Lazy init — tworzone raz
+  if (!markerRef.current) {
+    markerRef.current = new atlas.HtmlMarker({
+      ...options,
+      position,
+      htmlContent: containerRef.current,
+    })
+  }
+
+  // Rejestracja na mapie
+  useEffect(() => {
+    const marker = markerRef.current!
+    map.markers.add(marker)
+    
+    // Eventy
+    const cleanups = events?.map(({ eventName, callback }) => {
+      map.events.add(eventName, marker, callback)
+      return () => map.events.remove(eventName, marker, callback)
+    }) ?? []
+
+    return () => {
+      cleanups.forEach(fn => fn())
+      map.markers.remove(marker)
+    }
+  }, [map])
+
+  // Aktualizacja opcji
+  useEffect(() => {
+    markerRef.current?.setOptions({ ...options, position })
+  }, [options, position])
+
+  // 🎉 Portal — children żyją w pełnym drzewie React!
+  return createPortal(children, containerRef.current)
+}
+```
+
+#### B. Discriminated union types dla warstw
+
+```tsx
+// ✅ Zamiast mega-interfejsu — osobne typy per warstwa
+type SymbolLayerProps = {
+  type: 'symbol'
+  options?: atlas.SymbolLayerOptions
+  events?: LayerMouseEvents
+}
+
+type LineLayerProps = {
+  type: 'line'
+  options?: atlas.LineLayerOptions
+  events?: LayerMouseEvents
+}
+
+// Discriminated union
+type AnyLayerProps = SymbolLayerProps | LineLayerProps | PolygonLayerProps | ...
+
+// Albo lepiej — osobne komponenty:
+<SymbolLayer options={{iconOptions: {image: 'pin'}}} />
+<LineLayer options={{strokeColor: 'red', strokeWidth: 2}} />
+```
+
+#### C. Bezpieczny `useMap()` z runtime guard
+
+```tsx
+const MapContext = createContext<atlas.Map | null>(null)
+
+export function useMap(): atlas.Map {
+  const map = useContext(MapContext)
+  if (!map) {
+    throw new Error(
+      'useMap() must be used within <AzureMapProvider>. ' +
+      'Make sure the map is ready before rendering children.'
+    )
+  }
+  return map
+}
+```
+
+#### D. Hook `useMapEvent` — typowany i samooczyszczający
+
+```tsx
+export function useMapEvent<K extends keyof atlas.MapEventType>(
+  eventName: K,
+  handler: (e: atlas.MapEventType[K]) => void,
+  target?: atlas.HtmlMarker | atlas.layer.Layer
+) {
+  const map = useMap()
+  const handlerRef = useRef(handler)
+  handlerRef.current = handler  // zawsze najnowszy, bez re-subskrypcji
+
+  useEffect(() => {
+    const fn = (e: any) => handlerRef.current(e)
+    if (target) {
+      map.events.add(eventName, target, fn)
+      return () => map.events.remove(eventName, target, fn)
+    }
+    map.events.add(eventName as any, fn)
+    return () => map.events.remove(eventName as any, fn)
+  }, [map, eventName, target])
+}
+```
+
+---
+
+### 3.3 Porównanie: Obecna vs. Nowa architektura
+
+| Aspekt | Obecna | Rewrite |
+|---|---|---|
+| Markery/Popupy | Statyczny HTML (`renderToStaticMarkup`) | React Portals z pełnym lifecycle |
+| Inicjalizacja SDK | `useState(new Class())` — ghost objects | `useRef` + lazy init |
+| Typy warstw | 1 mega-interfejs + string switch | Osobne komponenty per typ |
+| Event cleanup | Częściowy / brakujący | Automatyczny w `useEffect` cleanup |
+| Event types | `T \| any` → `any` | Discriminated unions / mapped types |
+| Kontrolki mapy | String switch (`'ZoomControl'`) | Osobne komponenty |
+| Zależności runtime | `guid-typescript` | Zero (crypto.randomUUID) |
+| Bundler | Rollup 2 + Babel + Parcel v1 | tsup / Rollup 4 |
+| React min | 17+ | 18+ (useId, useSyncExternalStore) |
+| SSR | ❌ Crash | ✅ Lazy import + `typeof window` |
+| Testy | Snapshot + mock-heavy | React Testing Library behavioral |
+
+---
+
+## 4. Szacowanie Prac
+
+| Faza | Opis | Szacunek |
+|---|---|---|
+| **Core** | Provider, Context, useMap, useMapEvent, Map component | 2-3 dni |
+| **Sources** | DataSource, VectorTileSource z cleanup | 1-2 dni |
+| **Layers** | 8 komponentów warstw + options update | 2-3 dni |
+| **Markers + Popups** | React Portals, eventy, opcje | 2-3 dni |
+| **Features** | Deklaratywne Feature z Shape/Feature wariantem | 1 dzień |
+| **Controls** | Komponenty kontrolek | 1 dzień |
+| **Types** | Pełny system typów, generics, mapped types | 1-2 dni |
+| **Tooling** | tsup, Vite preview, eslint 9, GH Actions | 1 dzień |
+| **Tests** | Behavioral testy (RTL), integration tests | 3-4 dni |
+| **Docs + Migration** | README, storybook/examples, migration guide | 2 dni |
+| **RAZEM** | | **~16-23 dni roboczych** |
+
+---
+
+## 5. Porównanie z analizą Gemini
+
+Istniejąca analiza w [codebase_analysis-gemini](file:///c:/Users/venos/Projects/react-azure-maps/codebase_analysis-gemini) identyfikuje te same problemy P0 (A-D), ale moja analiza dodaje:
+
+| Temat | Gemini | Moja analiza |
+|---|---|---|
+| `T \| any` escape hatches | ❌ Brak | ✅ Sekcja 2.5 |
+| Mega-interfejs warstw | ❌ Brak | ✅ Sekcja 2.6 |
+| Brak event cleanup w AzureMap | ❌ Brak | ✅ Sekcja 2.7 |
+| Pusty Provider w LayerContext | ❌ Brak | ✅ Sekcja 2.8 |
+| Toolchain analysis | Wspomniane | ✅ Szczegółowa tabela |
+| SSR support | ❌ Brak | ✅ Sekcja 2.11 |
+| Test quality assessment | ❌ Brak | ✅ Sekcja 2.12 |
+| Pełna architektura rewrite'u | Ogólne wskazówki | ✅ File structure + wzorce kodu |
+| Szacunek czasu prac | ❌ Brak | ✅ Sekcja 4 |
+| `useCheckRef` deep-dive (dlaczego działa) | Ogólnie | ✅ Wyjaśnione "przez przypadek" |
+
+---
+
+## 6. Rekomendacja
+
+> [!IMPORTANT]
+> **Kompletny rewrite jest zdecydowanie uzasadniony.** Biblioteka ma fundamentalne wady architektoniczne (renderToStaticMarkup, useCheckRef, brak cleanup), których nie da się naprawić inkrementalnie bez złamania backward compatibility. Istniejący kod to ~600 linii produkcyjnych (bez testów) — to mała baza, łatwa do przepisania od zera z poprawną architekturą.
+
+**Kluczowe pytanie:** Czy planujesz to jako wewnętrzną bibliotekę (fork) czy jako publiczne OSS zastępujące obecne `react-azure-maps`?
