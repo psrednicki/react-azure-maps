@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import atlas from 'azure-maps-control'
 import { useMap } from '../core/MapContext'
+import { useStableEventArray } from '../hooks/useStableEvents'
 import type { MarkerProps } from '../types/marker'
 
 /**
@@ -44,24 +45,17 @@ export function AzureMapHtmlMarker({
     })
   }
 
-  // Add marker to map, register events, cleanup on unmount
+  // Add marker to map, cleanup on unmount
   useEffect(() => {
     const marker = markerRef.current!
-
     map.markers.add(marker)
-
-    // Register events
-    const cleanups = (events ?? []).map(({ eventName, callback }) => {
-      map.events.add(eventName, marker, callback)
-      return () => map.events.remove(eventName, marker, callback)
-    })
-
     return () => {
-      cleanups.forEach((fn) => fn())
       map.markers.remove(marker)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map])
+
+  // Register events using a stable ref callback
+  useStableEventArray(map, markerRef.current, events)
 
   // Dynamic options update (position, anchor, etc.)
   useEffect(() => {

@@ -3,6 +3,7 @@ import atlas from 'azure-maps-control'
 import { useMap } from '../core/MapContext'
 import { DataSourceContext } from './DataSourceContext'
 import { removeDependentLayers } from './utils'
+import { useStableEvents } from '../hooks/useStableEvents'
 import type { VectorTileSourceProps } from '../types/sources'
 
 /**
@@ -35,24 +36,16 @@ export function VectorTileSource({
   // Add to map on mount, cleanup on unmount
   useEffect(() => {
     const ds = dsRef.current!
-
-    // Register events
-    const eventEntries = Object.entries(events ?? {}) as Array<[string, Function]>
-    eventEntries.forEach(([name, handler]) => {
-      map.events.add(name as any, ds, handler as any)
-    })
-
     map.sources.add(ds)
 
     return () => {
-      eventEntries.forEach(([name, handler]) => {
-        map.events.remove(name as any, ds, handler as any)
-      })
       removeDependentLayers(map, ds)
       map.sources.remove(ds)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map])
+
+  // Register events using stable ref callbacks
+  useStableEvents(map, dsRef.current, events)
 
   return (
     <DataSourceContext.Provider value={dsRef.current}>{children}</DataSourceContext.Provider>

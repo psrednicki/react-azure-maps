@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import atlas from 'azure-maps-control'
 import { useMap } from '../core/MapContext'
+import { useStableEventArray } from '../hooks/useStableEvents'
 import type { PopupProps } from '../types/popup'
 
 /**
@@ -46,27 +47,20 @@ export function AzureMapPopup({
     })
   }
 
-  // Register popup on map, register events, cleanup on unmount
+  // Register popup on map, cleanup on unmount
   // NOTE: We add directly — no addOnce('ready') — because if useMap()
   // succeeds, the map IS ready (children only render after ready).
   useEffect(() => {
     const popup = popupRef.current!
-
     map.popups.add(popup)
-
-    // Register events
-    const cleanups = (events ?? []).map(({ eventName, callback }) => {
-      map.events.add(eventName, popup, callback)
-      return () => map.events.remove(eventName, popup, callback)
-    })
-
     return () => {
-      cleanups.forEach((fn) => fn())
       if (popup.isOpen()) popup.close()
       map.popups.remove(popup)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map])
+
+  // Register events using a stable ref callback
+  useStableEventArray(map, popupRef.current, events)
 
   // Visibility control
   useEffect(() => {

@@ -3,6 +3,7 @@ import atlas from 'azure-maps-control'
 import { useMap } from '../core/MapContext'
 import { DataSourceContext } from './DataSourceContext'
 import { removeDependentLayers } from './utils'
+import { useStableEvents } from '../hooks/useStableEvents'
 import type { DataSourceProps } from '../types/sources'
 
 /**
@@ -38,42 +39,27 @@ export function DataSource({
   // Add to map on mount, full cleanup on unmount
   useEffect(() => {
     const ds = dsRef.current!
-
-    // Register events
-    const eventEntries = Object.entries(events ?? {}) as Array<[string, Function]>
-    eventEntries.forEach(([name, handler]) => {
-      map.events.add(name as any, ds, handler as any)
-    })
-
-    // Add source to map
     map.sources.add(ds)
 
-    // Load initial data
+    return () => {
+      removeDependentLayers(map, ds)
+      map.sources.remove(ds)
+    }
+  }, [map])
+
+  // Sync data (initial load and dynamic updates)
+  useEffect(() => {
+    const ds = dsRef.current
+    if (!ds) return
+
+    ds.clear()
     if (dataFromUrl) {
       ds.importDataFromUrl(dataFromUrl)
     }
     if (collection) {
       ds.add(collection)
     }
-
-    return () => {
-      // Cleanup: events → dependent layers → source
-      eventEntries.forEach(([name, handler]) => {
-        map.events.remove(name as any, ds, handler as any)
-      })
-      removeDependentLayers(map, ds)
-      map.sources.remove(ds)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map])
-
-  // Dynamic collection update
-  useEffect(() => {
-    if (dsRef.current && collection) {
-      dsRef.current.clear()
-      dsRef.current.add(collection)
-    }
-  }, [collection])
+  }, [collection, dataFromUrl])
 
   // Dynamic options update
   useEffect(() => {
@@ -81,6 +67,9 @@ export function DataSource({
       dsRef.current.setOptions(options)
     }
   }, [options])
+
+  // Register events using stable ref callbacks
+  useStableEvents(map, dsRef.current, events)
 
   return (
     <DataSourceContext.Provider value={dsRef.current}>{children}</DataSourceContext.Provider>

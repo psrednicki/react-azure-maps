@@ -3,7 +3,10 @@ import atlas from 'azure-maps-control'
 import { MapContext } from './MapContext'
 import { createImageSprites } from './createImageSprites'
 import { createMapControls, createMapCustomControls } from './createMapControls'
+import { useStableEvents } from '../hooks/useStableEvents'
 import type { MapProps } from '../types/map'
+
+const DEFAULT_MAP_OPTIONS = {}
 
 /**
  * Main Azure Maps component.
@@ -30,7 +33,7 @@ export function AzureMap({
   id,
   className,
   style,
-  options = {},
+  options = DEFAULT_MAP_OPTIONS,
   LoaderComponent,
   imageSprites,
   controls,
@@ -83,21 +86,7 @@ export function AzureMap({
   }, [])
 
   // 2. Register/unregister map events with proper cleanup
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !isReady || !events) return
-
-    const entries = Object.entries(events) as Array<[string, (...args: any[]) => void]>
-    entries.forEach(([name, handler]) => {
-      map.events.add(name as any, handler)
-    })
-
-    return () => {
-      entries.forEach(([name, handler]) => {
-        map.events.remove(name as any, handler)
-      })
-    }
-  }, [isReady, events])
+  useStableEvents(isReady ? mapRef.current : null, mapRef.current, events)
 
   // 3. Dynamic option updates — each in its own effect for granular reactivity
   useEffect(() => {

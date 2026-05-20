@@ -186,7 +186,16 @@ describe('react-azure-maps v2.0 core tests', () => {
     const markerInstance = mockMapInstance.markers.add.mock.calls[0][0]
 
     // Verify event handler registration
-    expect(mockMapInstance.events.add).toHaveBeenCalledWith('click', markerInstance, clickHandler)
+    expect(mockMapInstance.events.add).toHaveBeenCalledWith('click', markerInstance, expect.any(Function))
+
+    // Fire the registered event and check if clickHandler is called
+    const clickCall = mockMapInstance.events.add.mock.calls.find(
+      (call: any) => call[0] === 'click' && call[1] === markerInstance
+    )
+    expect(clickCall).toBeDefined()
+    clickHandler.mockClear()
+    clickCall[2]()
+    expect(clickHandler).toHaveBeenCalledTimes(1)
 
     unmount()
 
