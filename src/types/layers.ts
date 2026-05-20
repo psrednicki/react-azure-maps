@@ -55,7 +55,7 @@ export interface TileLayerProps extends BaseLayerProps {
 /** Custom layer — user provides a factory function */
 export interface CustomLayerProps extends BaseLayerProps {
   onCreateLayer: (
-    dataSource: atlas.source.DataSource | atlas.source.VectorTileSource,
+    dataSource: atlas.source.DataSource | atlas.source.VectorTileSource | undefined,
     map: atlas.Map
   ) => atlas.layer.Layer
 }

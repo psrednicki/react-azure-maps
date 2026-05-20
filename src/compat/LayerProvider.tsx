@@ -58,6 +58,13 @@ export function AzureMapLayerProvider({
   onCreateCustomLayer,
   before,
 }: LegacyLayerProviderProps) {
+  if (typeof globalThis !== 'undefined' && (globalThis as any).process?.env?.NODE_ENV === 'development') {
+    console.warn(
+      `[react-azure-maps] AzureMapLayerProvider is deprecated in v2. ` +
+        `Use the dedicated <${type}> component instead.`
+    )
+  }
+
   if (type === 'custom' && onCreateCustomLayer) {
     // Use the custom layer path
     useLayer(

@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useContext } from 'react'
 import type atlas from 'azure-maps-control'
 import { useMap } from '../core/MapContext'
-import { useDataSource, type DataSourceRef } from '../sources/DataSourceContext'
+import { DataSourceContext, type DataSourceRef } from '../sources/DataSourceContext'
 import type { BaseLayerProps } from '../types/layers'
 
 /**
@@ -18,11 +18,11 @@ import type { BaseLayerProps } from '../types/layers'
  * @returns Ref to the layer instance
  */
 export function useLayer<L extends atlas.layer.Layer>(
-  factory: (dataSource: DataSourceRef, id: string | undefined) => L,
+  factory: (dataSource: DataSourceRef | undefined, id: string | undefined) => L,
   { id, options, events, lifecycleEvents, before }: BaseLayerProps & { options?: any }
 ): React.RefObject<L | null> {
   const map = useMap()
-  const dataSource = useDataSource()
+  const dataSource = useContext(DataSourceContext) || undefined
   const layerRef = useRef<L | null>(null)
 
   // Lazy create — factory called once

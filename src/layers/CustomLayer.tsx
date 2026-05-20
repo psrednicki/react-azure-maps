@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useContext } from 'react'
 import type atlas from 'azure-maps-control'
 import { useMap } from '../core/MapContext'
-import { useDataSource } from '../sources/DataSourceContext'
+import { DataSourceContext } from '../sources/DataSourceContext'
 import type { CustomLayerProps } from '../types/layers'
 
 /**
@@ -27,7 +27,7 @@ export function CustomLayer({
   before,
 }: CustomLayerProps) {
   const map = useMap()
-  const dataSource = useDataSource()
+  const dataSource = useContext(DataSourceContext) || undefined
   const layerRef = useRef<atlas.layer.Layer | null>(null)
 
   // Create layer via user factory — once
