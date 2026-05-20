@@ -8,7 +8,12 @@ import type { LineLayerProps } from '../types/layers'
  */
 export function LineLayer({ id, options, events, lifecycleEvents, before }: LineLayerProps) {
   useLayer(
-    (ds, layerId) => new atlas.layer.LineLayer(ds, layerId, options),
+    (ds, layerId) => {
+      if (!ds) {
+        throw new Error('[react-azure-maps] <LineLayer> must be used within <DataSource> or <VectorTileSource>.')
+      }
+      return new atlas.layer.LineLayer(ds, layerId, options)
+    },
     { id, options, events, lifecycleEvents, before }
   )
   return null

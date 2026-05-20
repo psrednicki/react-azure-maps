@@ -8,7 +8,12 @@ import type { PolygonLayerProps } from '../types/layers'
  */
 export function PolygonLayer({ id, options, events, lifecycleEvents, before }: PolygonLayerProps) {
   useLayer(
-    (ds, layerId) => new atlas.layer.PolygonLayer(ds, layerId, options),
+    (ds, layerId) => {
+      if (!ds) {
+        throw new Error('[react-azure-maps] <PolygonLayer> must be used within <DataSource> or <VectorTileSource>.')
+      }
+      return new atlas.layer.PolygonLayer(ds, layerId, options)
+    },
     { id, options, events, lifecycleEvents, before }
   )
   return null

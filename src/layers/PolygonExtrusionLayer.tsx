@@ -8,7 +8,12 @@ import type { PolygonExtrusionLayerProps } from '../types/layers'
  */
 export function PolygonExtrusionLayer({ id, options, events, lifecycleEvents, before }: PolygonExtrusionLayerProps) {
   useLayer(
-    (ds, layerId) => new atlas.layer.PolygonExtrusionLayer(ds, layerId, options),
+    (ds, layerId) => {
+      if (!ds) {
+        throw new Error('[react-azure-maps] <PolygonExtrusionLayer> must be used within <DataSource> or <VectorTileSource>.')
+      }
+      return new atlas.layer.PolygonExtrusionLayer(ds, layerId, options)
+    },
     { id, options, events, lifecycleEvents, before }
   )
   return null

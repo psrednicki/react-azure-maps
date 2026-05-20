@@ -8,7 +8,12 @@ import type { HeatMapLayerProps } from '../types/layers'
  */
 export function HeatMapLayer({ id, options, events, lifecycleEvents, before }: HeatMapLayerProps) {
   useLayer(
-    (ds, layerId) => new atlas.layer.HeatMapLayer(ds, layerId, options),
+    (ds, layerId) => {
+      if (!ds) {
+        throw new Error('[react-azure-maps] <HeatMapLayer> must be used within <DataSource> or <VectorTileSource>.')
+      }
+      return new atlas.layer.HeatMapLayer(ds, layerId, options)
+    },
     { id, options, events, lifecycleEvents, before }
   )
   return null

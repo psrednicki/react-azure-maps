@@ -16,7 +16,12 @@ import type { SymbolLayerProps } from '../types/layers'
  */
 export function SymbolLayer({ id, options, events, lifecycleEvents, before }: SymbolLayerProps) {
   useLayer(
-    (ds, layerId) => new atlas.layer.SymbolLayer(ds, layerId, options),
+    (ds, layerId) => {
+      if (!ds) {
+        throw new Error('[react-azure-maps] <SymbolLayer> must be used within <DataSource> or <VectorTileSource>.')
+      }
+      return new atlas.layer.SymbolLayer(ds, layerId, options)
+    },
     { id, options, events, lifecycleEvents, before }
   )
   return null

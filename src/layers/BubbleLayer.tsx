@@ -8,7 +8,12 @@ import type { BubbleLayerProps } from '../types/layers'
  */
 export function BubbleLayer({ id, options, events, lifecycleEvents, before }: BubbleLayerProps) {
   useLayer(
-    (ds, layerId) => new atlas.layer.BubbleLayer(ds, layerId, options),
+    (ds, layerId) => {
+      if (!ds) {
+        throw new Error('[react-azure-maps] <BubbleLayer> must be used within <DataSource> or <VectorTileSource>.')
+      }
+      return new atlas.layer.BubbleLayer(ds, layerId, options)
+    },
     { id, options, events, lifecycleEvents, before }
   )
   return null

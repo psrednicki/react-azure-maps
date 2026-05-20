@@ -9,33 +9,39 @@ interface LegacyLayerProviderProps extends BaseLayerProps {
   type: LegacyLayerType
   options?: any
   onCreateCustomLayer?: (
-    dataSourceRef: DataSourceRef,
+    dataSourceRef: DataSourceRef | undefined,
     mapRef: atlas.Map | null
   ) => atlas.layer.Layer
 }
 
 function createLayerByType(
   type: LegacyLayerType,
-  dataSource: DataSourceRef,
+  dataSource: DataSourceRef | undefined,
   id: string | undefined,
   options: any
 ): atlas.layer.Layer | null {
   switch (type) {
     case 'SymbolLayer':
+      if (!dataSource) throw new Error('[react-azure-maps] SymbolLayer requires a DataSource')
       return new atlas.layer.SymbolLayer(dataSource, id, options)
     case 'HeatLayer':
+      if (!dataSource) throw new Error('[react-azure-maps] HeatMapLayer requires a DataSource')
       return new atlas.layer.HeatMapLayer(dataSource, id, options)
     case 'ImageLayer':
       return new atlas.layer.ImageLayer(options, id)
     case 'LineLayer':
+      if (!dataSource) throw new Error('[react-azure-maps] LineLayer requires a DataSource')
       return new atlas.layer.LineLayer(dataSource, id, options)
     case 'PolygonExtrusionLayer':
+      if (!dataSource) throw new Error('[react-azure-maps] PolygonExtrusionLayer requires a DataSource')
       return new atlas.layer.PolygonExtrusionLayer(dataSource, id, options)
     case 'PolygonLayer':
+      if (!dataSource) throw new Error('[react-azure-maps] PolygonLayer requires a DataSource')
       return new atlas.layer.PolygonLayer(dataSource, id, options)
     case 'TileLayer':
       return new atlas.layer.TileLayer(options, id)
     case 'BubbleLayer':
+      if (!dataSource) throw new Error('[react-azure-maps] BubbleLayer requires a DataSource')
       return new atlas.layer.BubbleLayer(dataSource, id, options)
     default:
       return null
