@@ -1,6 +1,6 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import { AzureMap, AzureMapsProvider, AuthenticationType } from '../dist/react-azure-maps.es5'
+import { AzureMap, AzureMapsProvider, AuthenticationType } from '../src/index'
 import 'azure-maps-control/dist/atlas.min.css'
 
 const option = {

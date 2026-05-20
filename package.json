@@ -51,6 +51,7 @@
     "test:coverage": "vitest run --coverage",
     "lint": "tsc --noEmit",
     "type-check": "tsc --noEmit",
+    "preview:react": "npx parcel preview/react-preview.html --out-dir preview-build --open --no-cache",
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
@@ -66,6 +67,7 @@
     "@vitest/coverage-v8": "^3.2.4",
     "azure-maps-control": "^3.5.0",
     "jsdom": "^26.1.0",
+    "parcel-bundler": "1.12.3",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "tsup": "^8.5.0",
