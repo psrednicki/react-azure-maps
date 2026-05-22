@@ -1,4 +1,4 @@
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 
 /**
  * Generates a LineString from an array of positions.

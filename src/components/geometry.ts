@@ -1,4 +1,4 @@
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 import type { FeatureType } from '../types/feature'
 
 interface GeometryCoords {

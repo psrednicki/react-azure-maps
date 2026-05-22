@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 import { useMap } from '../core/MapContext'
 import { useStableEventArray } from '../hooks/useStableEvents'
 import type { MarkerProps } from '../types/marker'

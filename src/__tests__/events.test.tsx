@@ -3,7 +3,7 @@ vi.mock('azure-maps-control')
 
 import { render, act } from '@testing-library/react'
 import React, { useState } from 'react'
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 
 import {
   AzureMap,

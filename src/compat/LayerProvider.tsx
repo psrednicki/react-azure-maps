@@ -1,4 +1,4 @@
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 import { useLayer } from '../layers/useLayer'
 import { useMap } from '../core/MapContext'
 import { useDataSource } from '../sources/DataSourceContext'

@@ -23,18 +23,33 @@ export function useLayer<L extends atlas.layer.Layer>(
   { id, options, events, lifecycleEvents, before }: BaseLayerProps & { options?: any }
 ): React.RefObject<L | null> {
   const map = useMap()
-  const dataSource = useContext(DataSourceContext) || undefined
+  const dsCtx = useContext(DataSourceContext) || undefined
+  const dataSource = dsCtx?.source
   const layerRef = useRef<L | null>(null)
 
-  // Lazy create — factory called once
+  // Lazy create — factory called once on first render
   if (!layerRef.current) {
     layerRef.current = factory(dataSource, id)
   }
 
   // Mount: add to map. Unmount: cleanup layer.
+  // The DataSource adds itself to the map synchronously during its render phase
+  // (before children render), so by the time this useEffect runs the source
+  // is already registered and map.layers.add() succeeds.
   useEffect(() => {
     const layer = layerRef.current!
-    map.layers.add(layer, before)
+    const layerId = layer.getId()
+    const sourceExists = dataSource ? !!map.sources.getById(dataSource.getId()) : true
+    console.debug('[react-azure-maps] useLayer effect:', layerId, '| source in map:', sourceExists)
+
+    if (!map.layers.getLayerById(layerId)) {
+      try {
+        map.layers.add(layer, before)
+        console.debug('[react-azure-maps] layer added:', layerId)
+      } catch (e) {
+        console.error('[react-azure-maps] layer add FAILED:', layerId, e)
+      }
+    }
 
     return () => {
       try {

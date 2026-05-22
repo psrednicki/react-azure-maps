@@ -1,4 +1,4 @@
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 import { useLayer } from './useLayer'
 import type { PolygonExtrusionLayerProps } from '../types/layers'
 

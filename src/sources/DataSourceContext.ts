@@ -4,24 +4,33 @@ import type atlas from 'azure-maps-control'
 export type DataSourceRef = atlas.source.DataSource | atlas.source.VectorTileSource
 
 /**
- * Context holding the current data source reference.
- * Used by layers and features to register themselves.
+ * Value held in DataSourceContext.
+ *
+ * `source`    – the raw atlas DataSource / VectorTileSource instance.
+ * `isMounted` – ref-like getter; returns true once the source has been added
+ *               to the map (after its own useEffect runs).
+ * `subscribe` – layers call this to register a callback that is invoked once
+ *               the source is mounted.  If the source is already mounted the
+ *               callback is called synchronously.
  */
-export const DataSourceContext = createContext<DataSourceRef | null>(null)
+export interface DataSourceContextValue {
+  source: DataSourceRef
+  isMounted: () => boolean
+  subscribe: (cb: () => void) => () => void
+}
+
+export const DataSourceContext = createContext<DataSourceContextValue | null>(null)
 
 /**
  * Returns the current data source instance.
- *
  * Must be used within `<DataSource>` or `<VectorTileSource>`.
- *
- * @throws Error if used outside a data source provider
  */
 export function useDataSource(): DataSourceRef {
-  const ds = useContext(DataSourceContext)
-  if (!ds) {
+  const ctx = useContext(DataSourceContext)
+  if (!ctx) {
     throw new Error(
       '[react-azure-maps] useDataSource() must be used within <DataSource> or <VectorTileSource>.'
     )
   }
-  return ds
+  return ctx.source
 }

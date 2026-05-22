@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 import { useDataSource } from '../sources/DataSourceContext'
 import { createGeometry } from './geometry'
 import type { FeatureProps } from '../types/feature'

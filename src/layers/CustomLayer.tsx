@@ -27,7 +27,8 @@ export function CustomLayer({
   before,
 }: CustomLayerProps) {
   const map = useMap()
-  const dataSource = useContext(DataSourceContext) || undefined
+  const dsCtx = useContext(DataSourceContext) || undefined
+  const dataSource = dsCtx?.source
   const layerRef = useRef<atlas.layer.Layer | null>(null)
 
   // Create layer via user factory — once
@@ -49,7 +50,12 @@ export function CustomLayer({
       map.events.add(name as any, layer, handler as any)
     })
 
-    map.layers.add(layer, before)
+    const addLayer = () => {
+      if (!map.layers.getLayerById(layer.getId())) {
+        map.layers.add(layer, before)
+      }
+    }
+    addLayer()
 
     return () => {
       try {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 import { MapContext } from './MapContext'
 import { createImageSprites } from './createImageSprites'
 import { createMapControls, createMapCustomControls } from './createMapControls'
@@ -70,7 +70,7 @@ export function AzureMap({
       if (traffic) map.setTraffic(traffic)
       if (userInteraction) map.setUserInteraction(userInteraction)
       if (camera) map.setCamera(camera)
-      if (mapStyle) map.setStyle(mapStyle)
+      if (mapStyle) map.setStyle(typeof mapStyle === 'string' ? { style: mapStyle } : mapStyle)
       if (serviceOptions) map.setServiceOptions(serviceOptions)
       setIsReady(true)
     }
@@ -109,7 +109,7 @@ export function AzureMap({
 
   useEffect(() => {
     if (isReady && mapRef.current && mapStyle) {
-      mapRef.current.setStyle(mapStyle)
+      mapRef.current.setStyle(typeof mapStyle === 'string' ? { style: mapStyle } : mapStyle)
     }
   }, [isReady, mapStyle])
 

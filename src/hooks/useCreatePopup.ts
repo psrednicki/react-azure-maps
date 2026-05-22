@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import atlas from 'azure-maps-control'
+import * as atlas from 'azure-maps-control'
 import type { PopupOptions } from 'azure-maps-control'
 
 /**
