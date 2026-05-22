@@ -1,6 +1,12 @@
 import React from 'react'
+import { AuthState } from '../types'
 
-const Header = ({ authMethod, onClearKey }) => {
+interface HeaderProps {
+  authMethod: AuthState['authMethod']
+  onClearKey: () => void
+}
+
+const Header: React.FC<HeaderProps> = ({ authMethod, onClearKey }) => {
   return (
     <header className="header">
       <div className="header-title">

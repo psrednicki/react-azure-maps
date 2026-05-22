@@ -1,6 +1,25 @@
 import React from 'react'
 
-const LayersTab = ({
+interface LayersTabProps {
+  addPointAtCenter: () => void
+  clearPointFeatures: () => void
+  bubbleColor: string
+  setBubbleColor: (val: string) => void
+  bubbleRadius: number
+  setBubbleRadius: (val: number) => void
+  bubbleOpacity: number
+  setBubbleOpacity: (val: number) => void
+  lineColor: string
+  setLineColor: (val: string) => void
+  lineWidth: number
+  setLineWidth: (val: number) => void
+  polygonColor: string
+  setPolygonColor: (val: string) => void
+  polygonOpacity: number
+  setPolygonOpacity: (val: number) => void
+}
+
+const LayersTab: React.FC<LayersTabProps> = ({
   addPointAtCenter,
   clearPointFeatures,
   bubbleColor,

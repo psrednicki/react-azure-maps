@@ -1,6 +1,22 @@
 import React from 'react'
 
-const ControlsTab = ({
+interface ControlsTabProps {
+  hasZoom: boolean
+  setHasZoom: (val: boolean) => void
+  hasPitch: boolean
+  setHasPitch: (val: boolean) => void
+  hasCompass: boolean
+  setHasCompass: (val: boolean) => void
+  hasStyle: boolean
+  setHasStyle: (val: boolean) => void
+  hasTraffic: boolean
+  setHasTraffic: (val: boolean) => void
+  setControlsKey: React.Dispatch<React.SetStateAction<number>>
+  controlPosition: string
+  setControlPosition: (val: string) => void
+}
+
+const ControlsTab: React.FC<ControlsTabProps> = ({
   hasZoom,
   setHasZoom,
   hasPitch,

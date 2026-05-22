@@ -1,6 +1,19 @@
 import React from 'react'
 
-const PopupsTab = ({
+interface PopupsTabProps {
+  isPopupVisible: boolean
+  setIsPopupVisible: (val: boolean) => void
+  popupAnchor: string
+  setPopupAnchor: (val: string) => void
+  popupCloseButton: boolean
+  setPopupCloseButton: (val: boolean) => void
+  popupPosition: [number, number]
+  setPopupPosition: (pos: [number, number]) => void
+  mapRef: any // We'll keep it as any for now or use Map from atlas if available
+  addLog: (type: string, msg: string) => void
+}
+
+const PopupsTab: React.FC<PopupsTabProps> = ({
   isPopupVisible,
   setIsPopupVisible,
   popupAnchor,
@@ -8,6 +21,7 @@ const PopupsTab = ({
   popupCloseButton,
   setPopupCloseButton,
   popupPosition,
+  setPopupPosition,
   mapRef,
   addLog
 }) => {
@@ -59,10 +73,9 @@ const PopupsTab = ({
             onClick={() => {
               if (mapRef) {
                 const currentCenter = mapRef.getCamera().center
-                // Since popupPosition is state in parent, we need to call setPopupPosition
-                // But wait, the parent manages popupPosition.
-                // We should pass setPopupPosition as well or handle it in parent.
-                // Looking at original code, it calls setPopupPosition.
+                setPopupPosition(currentCenter)
+                setIsPopupVisible(true)
+                addLog('info', 'Moved popup to map center')
               }
             }}
           >

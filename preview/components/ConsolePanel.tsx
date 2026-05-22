@@ -1,6 +1,12 @@
 import React from 'react'
+import { LogEntry } from '../types'
 
-const ConsolePanel = ({ logs, onClear }) => {
+interface ConsolePanelProps {
+  logs: LogEntry[]
+  onClear: () => void
+}
+
+const ConsolePanel: React.FC<ConsolePanelProps> = ({ logs, onClear }) => {
   return (
     <div className="console-panel">
       <div className="console-header">

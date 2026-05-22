@@ -9,12 +9,19 @@ import {
   AzureMapDataSourceProvider,
   AzureMapLayerProvider,
   AzureMapFeature,
-  useAzureMaps
-} from '../dist/react-azure-maps.es5.js'
+  useAzureMaps,
+  IAzureMapOptions,
+  IAzureMapCameraOptions,
+  IAzureMapStyleOptions,
+  IAzureMapTrafficOptions,
+  IAzureMapUserInteractionOptions,
+  IAzureMapControlsConfig
+} from '../src/react-azure-maps'
 import 'azure-maps-control/dist/atlas.min.css'
 import './react-preview.css'
 
 import { BOOKMARKS, getEnv } from './constants'
+import { LogEntry, MarkerData, PointFeature, AuthState } from './types'
 import SetupScreen from './components/SetupScreen'
 import Header from './components/Header'
 import Sidebar from './components/Sidebar'
@@ -25,19 +32,25 @@ import PopupsTab from './components/PopupsTab'
 import LayersTab from './components/LayersTab'
 import ControlsTab from './components/ControlsTab'
 
-const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onClearKey }) => {
+const DashboardContent: React.FC<AuthState & { onClearKey: () => void }> = ({
+  authMethod,
+  subscriptionKey,
+  clientId,
+  tokenUrl,
+  onClearKey
+}) => {
   const { mapRef, isMapReady } = useAzureMaps()
 
   const [activeTab, setActiveTab] = useState('camera')
-  const [logs, setLogs] = useState([])
+  const [logs, setLogs] = useState<LogEntry[]>([])
   const [controlsKey, setControlsKey] = useState(0)
 
   // 1. Camera & Style State
-  const [center, setCenter] = useState([21.0122, 52.2297])
+  const [center, setCenter] = useState<[number, number]>([21.0122, 52.2297])
   const [zoom, setZoom] = useState(12)
   const [pitch, setPitch] = useState(0)
   const [bearing, setBearing] = useState(0)
-  const [cameraType, setCameraType] = useState('jumpTo')
+  const [cameraType, setCameraType] = useState<'jumpTo' | 'flyTo'>('jumpTo')
   const [mapStyle, setMapStyle] = useState('road')
   const [showTraffic, setShowTraffic] = useState(false)
   const [showTrafficIncidents, setShowTrafficIncidents] = useState(false)
@@ -48,7 +61,7 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
   const [dragRotateInteraction, setDragRotateInteraction] = useState(true)
 
   // 2. HTML Markers State
-  const [markers, setMarkers] = useState([
+  const [markers, setMarkers] = useState<MarkerData[]>([
     {
       id: 'warsaw-marker-1',
       position: [21.0122, 52.2297],
@@ -64,11 +77,11 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
       clickCount: 0
     }
   ])
-  const [activeMarkerIdForPopup, setActiveMarkerIdForPopup] = useState(null)
+  const [activeMarkerIdForPopup, setActiveMarkerIdForPopup] = useState<string | null>(null)
 
   // 3. Popups State
   const [isPopupVisible, setIsPopupVisible] = useState(false)
-  const [popupPosition, setPopupPosition] = useState([21.0122, 52.2297])
+  const [popupPosition, setPopupPosition] = useState<[number, number]>([21.0122, 52.2297])
   const [popupAnchor, setPopupAnchor] = useState('bottom')
   const [popupCloseButton, setPopupCloseButton] = useState(true)
 
@@ -81,7 +94,7 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
   const [polygonColor, setPolygonColor] = useState('#10b981')
   const [polygonOpacity, setPolygonOpacity] = useState(0.4)
 
-  const [pointFeatures, setPointFeatures] = useState([
+  const [pointFeatures, setPointFeatures] = useState<PointFeature[]>([
     { id: 'pt-feat-1', coord: [21.0, 52.24] },
     { id: 'pt-feat-2', coord: [21.05, 52.22] }
   ])
@@ -94,7 +107,7 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
   const [hasTraffic, setHasTraffic] = useState(true)
   const [controlPosition, setControlPosition] = useState('bottom-right')
 
-  const addLog = (type, msg) => {
+  const addLog = (type: string, msg: string) => {
     setLogs((prev) => [
       {
         id: Date.now() + Math.random().toString(),
@@ -119,7 +132,7 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
   const setPopupPositionRef = useRef(setPopupPosition)
   setPopupPositionRef.current = setPopupPosition
 
-  const mapOptions = useMemo(() => {
+  const mapOptions = useMemo<IAzureMapOptions>(() => {
     if (authMethod === 'anonymous') {
       return {
         authOptions: {
@@ -152,7 +165,7 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
     }
   }, [authMethod, subscriptionKey, clientId, tokenUrl])
 
-  const cameraOptions = useMemo(
+  const cameraOptions = useMemo<IAzureMapCameraOptions>(
     () => ({
       center,
       zoom,
@@ -164,19 +177,19 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
     [center, zoom, pitch, bearing, cameraType]
   )
 
-  const styleOptions = useMemo(() => ({ style: mapStyle }), [mapStyle])
-  const trafficOptions = useMemo(
+  const styleOptions = useMemo<IAzureMapStyleOptions>(() => ({ style: mapStyle }), [mapStyle])
+  const trafficOptions = useMemo<IAzureMapTrafficOptions>(
     () => ({ flow: showTraffic ? 'relative' : 'none', incidents: showTrafficIncidents }),
     [showTraffic, showTrafficIncidents]
   )
-  const userInteraction = useMemo(
+  const userInteraction = useMemo<IAzureMapUserInteractionOptions>(
     () => ({ scrollZoomInteraction, dragPanInteraction, dragRotateInteraction }),
     [scrollZoomInteraction, dragPanInteraction, dragRotateInteraction]
   )
 
-  const mapControls = useMemo(() => {
-    const list = []
-    const opts = { position: controlPosition }
+  const mapControls = useMemo<IAzureMapControlsConfig[]>(() => {
+    const list: IAzureMapControlsConfig[] = []
+    const opts = { position: controlPosition as any }
     if (hasZoom) list.push({ controlName: 'ZoomControl', options: opts })
     if (hasPitch) list.push({ controlName: 'PitchControl', options: opts })
     if (hasCompass) list.push({ controlName: 'CompassControl', options: opts })
@@ -188,19 +201,19 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
   const mapEvents = useMemo(
     () => ({
       ready: () => addLogRef.current('success', 'Map fully loaded and ready!'),
-      click: (e) => {
+      click: (e: any) => {
         if (e.position) {
           addLogRef.current(
             'event',
             `Map Clicked: Lng ${e.position[0].toFixed(4)}, Lat ${e.position[1].toFixed(4)}`
           )
-          setPopupPositionRef.current(e.position)
+          setPopupPositionRef.current(e.position as [number, number])
         }
       },
       moveend: () => {
         if (mapRef) {
           const cam = mapRef.getCamera()
-          if (cam.center) setCenterRef.current(cam.center)
+          if (cam.center) setCenterRef.current(cam.center as [number, number])
           if (cam.zoom !== undefined) setZoomRef.current(cam.zoom)
           if (cam.pitch !== undefined) setPitchRef.current(cam.pitch)
           if (cam.bearing !== undefined) setBearingRef.current(cam.bearing)
@@ -210,8 +223,8 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
     [mapRef]
   )
 
-  const applyBookmark = (city) => {
-    const bookmark = BOOKMARKS[city]
+  const applyBookmark = (city: string) => {
+    const bookmark = (BOOKMARKS as any)[city]
     if (bookmark) {
       addLog('info', `Flying to ${city}...`)
       setCameraType('flyTo')
@@ -223,7 +236,7 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
 
   const addMarkerAtCenter = () => {
     if (mapRef) {
-      const currentCenter = mapRef.getCamera().center
+      const currentCenter = mapRef.getCamera().center as [number, number]
       const id = `marker-${Date.now()}`
       setMarkers((prev) => [
         ...prev,
@@ -238,8 +251,8 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
 
   const addPointAtCenter = () => {
     if (mapRef) {
-      const currentCenter = mapRef.getCamera().center
-      const newPt = {
+      const currentCenter = mapRef.getCamera().center as [number, number]
+      const newPt: PointFeature = {
         id: `pt-${Date.now()}`,
         coord: [
           currentCenter[0] + (Math.random() - 0.5) * 0.02,
@@ -381,7 +394,7 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
                         },
                         {
                           eventName: 'dragend',
-                          callback: (e) => {
+                          callback: (e: any) => {
                             const newPos = e.target.getOptions().position
                             setMarkers((prev) =>
                               prev.map((item) =>
@@ -404,7 +417,7 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
                     isVisible={isPopupVisible}
                     options={{
                       position: popupPosition,
-                      anchor: popupAnchor,
+                      anchor: popupAnchor as any,
                       closeButton: popupCloseButton,
                       pixelOffset: [0, -20]
                     }}
@@ -449,9 +462,9 @@ const DashboardContent = ({ authMethod, subscriptionKey, clientId, tokenUrl, onC
   )
 }
 
-const DefaultMap = () => {
-  const [authMethod, setAuthMethod] = useState(
-    localStorage.getItem('azure_maps_auth_method') || 'subscriptionKey'
+const DefaultMap: React.FC = () => {
+  const [authMethod, setAuthMethod] = useState<AuthState['authMethod']>(
+    (localStorage.getItem('azure_maps_auth_method') as any) || 'subscriptionKey'
   )
   const [subscriptionKey, setSubscriptionKey] = useState(
     localStorage.getItem('azure_maps_sub_key') || getEnv('VITE_AZURE_MAPS_SUB_KEY') || ''
@@ -466,13 +479,11 @@ const DefaultMap = () => {
   const hasCredentials =
     authMethod === 'subscriptionKey' ? !!subscriptionKey : !!clientId && !!tokenUrl
 
-  const handleSetAuth = (auth) => {
-    Object.entries(auth).forEach(([k, v]) =>
-      localStorage.setItem(
-        `azure_maps_${k.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`,
-        v
-      )
-    )
+  const handleSetAuth = (auth: AuthState) => {
+    localStorage.setItem('azure_maps_auth_method', auth.authMethod)
+    localStorage.setItem('azure_maps_sub_key', auth.subscriptionKey)
+    localStorage.setItem('azure_maps_client_id', auth.clientId)
+    localStorage.setItem('azure_maps_token_url', auth.tokenUrl)
     setAuthMethod(auth.authMethod)
     setSubscriptionKey(auth.subscriptionKey)
     setClientId(auth.clientId)
@@ -480,9 +491,10 @@ const DefaultMap = () => {
   }
 
   const handleClearAuth = () => {
-    ;['auth_method', 'sub_key', 'client_id', 'token_url'].forEach((k) =>
-      localStorage.removeItem(`azure_maps_${k}`)
-    )
+    localStorage.removeItem('azure_maps_auth_method')
+    localStorage.removeItem('azure_maps_sub_key')
+    localStorage.removeItem('azure_maps_client_id')
+    localStorage.removeItem('azure_maps_token_url')
     setSubscriptionKey('')
     setClientId('')
     setTokenUrl('')
@@ -508,5 +520,7 @@ const DefaultMap = () => {
 export default DefaultMap
 
 const container = document.getElementById('root')
-const root = createRoot(container)
-root.render(<DefaultMap />)
+if (container) {
+  const root = createRoot(container)
+  root.render(<DefaultMap />)
+}

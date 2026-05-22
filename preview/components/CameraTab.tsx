@@ -1,6 +1,31 @@
 import React from 'react'
 
-const CameraTab = ({
+interface CameraTabProps {
+  applyBookmark: (city: string) => void
+  center: [number, number]
+  setCenter: (pos: [number, number]) => void
+  zoom: number
+  setZoom: (val: number) => void
+  pitch: number
+  setPitch: (val: number) => void
+  bearing: number
+  setBearing: (val: number) => void
+  setCameraType: (type: 'jumpTo' | 'flyTo') => void
+  mapStyle: string
+  setMapStyle: (style: string) => void
+  showTraffic: boolean
+  setShowTraffic: (val: boolean) => void
+  showTrafficIncidents: boolean
+  setShowTrafficIncidents: (val: boolean) => void
+  scrollZoomInteraction: boolean
+  setScrollZoomInteraction: (val: boolean) => void
+  dragPanInteraction: boolean
+  setDragPanInteraction: (val: boolean) => void
+  dragRotateInteraction: boolean
+  setDragRotateInteraction: (val: boolean) => void
+}
+
+const CameraTab: React.FC<CameraTabProps> = ({
   applyBookmark,
   center,
   setCenter,

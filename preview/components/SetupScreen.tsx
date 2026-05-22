@@ -1,16 +1,21 @@
 import React, { useState, useEffect } from 'react'
+import { AuthState } from '../types'
 
-const SetupScreen = ({ onSetAuth }) => {
-  const [authMethod, setAuthMethod] = useState('subscriptionKey')
+interface SetupScreenProps {
+  onSetAuth: (auth: AuthState) => void
+}
+
+const SetupScreen: React.FC<SetupScreenProps> = ({ onSetAuth }) => {
+  const [authMethod, setAuthMethod] = useState<AuthState['authMethod']>('subscriptionKey')
   const [subscriptionKey, setSubscriptionKey] = useState('')
   const [clientId, setClientId] = useState('')
   const [tokenUrl, setTokenUrl] = useState('')
 
   // Load defaults from environment variables if present
   useEffect(() => {
-    const getEnv = (key) => {
+    const getEnv = (key: string): string => {
       if (typeof process !== 'undefined' && process.env && process.env[key]) {
-        return process.env[key]
+        return process.env[key] as string
       }
       try {
         const metaEnv = new Function('return import.meta.env')()
@@ -31,7 +36,7 @@ const SetupScreen = ({ onSetAuth }) => {
     if (envTokenUrl) setTokenUrl(envTokenUrl)
   }, [])
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (authMethod === 'subscriptionKey') {
       if (subscriptionKey.trim()) {
@@ -60,7 +65,6 @@ const SetupScreen = ({ onSetAuth }) => {
         <h2>Azure Maps API Setup</h2>
         <p>Choose an authentication method to load the map.</p>
 
-        {/* Tab selection inside card */}
         <div
           style={{
             display: 'flex',
@@ -148,10 +152,6 @@ const SetupScreen = ({ onSetAuth }) => {
             Get Started
           </button>
         </form>
-        <p style={{ fontSize: '0.75rem', marginTop: '8px' }}>
-          Your credentials are saved locally in your browser's <code>localStorage</code> and are
-          loaded automatically if environment variables are set.
-        </p>
       </div>
     </div>
   )

@@ -1,6 +1,12 @@
 import React from 'react'
 
-const Sidebar = ({ activeTab, setActiveTab, children }) => {
+interface SidebarProps {
+  activeTab: string
+  setActiveTab: (tab: string) => void
+  children: React.ReactNode
+}
+
+const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, children }) => {
   return (
     <aside className="sidebar">
       <nav className="tab-nav">

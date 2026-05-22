@@ -1,6 +1,16 @@
 import React from 'react'
+import { MarkerData } from '../types'
 
-const MarkersTab = ({
+interface MarkersTabProps {
+  markers: MarkerData[]
+  setMarkers: React.Dispatch<React.SetStateAction<MarkerData[]>>
+  addMarkerAtCenter: () => void
+  clearAllMarkers: () => void
+  activeMarkerIdForPopup: string | null
+  setActiveMarkerIdForPopup: (id: string | null) => void
+}
+
+const MarkersTab: React.FC<MarkersTabProps> = ({
   markers,
   setMarkers,
   addMarkerAtCenter,
