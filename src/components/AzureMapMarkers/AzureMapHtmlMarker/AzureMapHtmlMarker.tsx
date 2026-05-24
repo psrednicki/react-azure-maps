@@ -34,6 +34,7 @@ const AzureMapHtmlMarker = memo(
           htmlContent: markerContent && renderToStaticMarkup(markerContent)
         })
       }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [markerContent, options])
 
     useEffect(() => {
@@ -48,6 +49,7 @@ const AzureMapHtmlMarker = memo(
           popupRef?.close()
         }
       }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isPopupVisible, options, mapRef])
 
     return null

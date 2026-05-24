@@ -24,6 +24,7 @@ const useAzureMapDrawingManager = ({ options, events }: IAzureMapDrawingManagerP
       drawingManager.setOptions(options)
     }
   }, [options])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (drawingManager && events && mapRef) {

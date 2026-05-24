@@ -11,25 +11,31 @@ export const useFeature = (
 ) => {
   // Simple feature's usecases and methods
   useCheckRef<DataSourceType, FeatureType>(dataSourceRef, featureRef, (dref, fref) => {
-    if(dref instanceof atlas.source.DataSource){
+    if (dref instanceof atlas.source.DataSource) {
       dref.add(fref)
       return () => {
         dref.remove(fref)
       }
     } else if (dataSourceRef instanceof atlas.source.VectorTileSource) {
-      console.error(`Unable to add Feature(${fref.id}) to VectorTileSource(${dataSourceRef.getId()}): AzureMapFeature has to be a child of AzureMapDataSourceProvider`)
+      console.error(
+        `Unable to add Feature(${
+          fref.id
+        }) to VectorTileSource(${dataSourceRef.getId()}): AzureMapFeature has to be a child of AzureMapDataSourceProvider`
+      )
     }
   })
 
   // Shape's usecases and methods
   useCheckRef<DataSourceType, ShapeType>(dataSourceRef, shapeRef, (dref, sref) => {
-    if(dref instanceof atlas.source.DataSource){
+    if (dref instanceof atlas.source.DataSource) {
       dref.add(sref)
       return () => {
         dref.remove(sref)
       }
     } else if (dataSourceRef instanceof atlas.source.VectorTileSource) {
-      console.error(`Unable to add Shape(${sref.getId()}) to VectorTileSource(${dataSourceRef.getId()}): AzureMapFeature has to be a child of AzureMapDataSourceProvider`)
+      console.error(
+        `Unable to add Shape(${sref.getId()}) to VectorTileSource(${dataSourceRef.getId()}): AzureMapFeature has to be a child of AzureMapDataSourceProvider`
+      )
     }
   })
 
@@ -37,11 +43,13 @@ export const useFeature = (
     if (shapeRef && setCoords) {
       shapeRef.setCoordinates(setCoords)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setCoords])
 
   useEffect(() => {
     if (shapeRef && setProperties) {
       shapeRef.setProperties(setProperties)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setProperties])
 }

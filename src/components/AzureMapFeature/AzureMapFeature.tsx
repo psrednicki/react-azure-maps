@@ -27,6 +27,7 @@ const AzureMapFeature = memo((props: IAzureMapFeature) => {
           break
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return null

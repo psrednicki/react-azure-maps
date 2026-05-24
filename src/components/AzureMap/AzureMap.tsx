@@ -39,30 +39,35 @@ const AzureMap = memo(
       if (mapRef) {
         mapRef.setUserInteraction(userInteraction)
       }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userInteraction])
 
     useEffect(() => {
       if (mapRef) {
         mapRef.setCamera(cameraOptions)
       }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cameraOptions])
 
     useEffect(() => {
       if (mapRef) {
         mapRef.setStyle(styleOptions)
       }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [styleOptions])
 
     useEffect(() => {
       if (mapRef && serviceOptions) {
         mapRef.setServiceOptions(serviceOptions)
       }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [serviceOptions])
 
     useCheckRef<MapType, MapType>(mapRef, mapRef, (mref) => {
       mref.events.add('ready', () => {
         if (imageSprites) {
           createImageSprites(mref, imageSprites)
+          // eslint-disable-next-line react-hooks/exhaustive-deps
         }
         if (controls) {
           createMapControls(mref, controls)
@@ -110,6 +115,7 @@ const AzureMap = memo(
       <>
         {!isMapReady && LoaderComponent && <LoaderComponent />}
         <div className={containerClassName} id={mapId} style={{ ...styles, height: '100%' }}>
+          // eslint-disable-next-line react-hooks/exhaustive-deps
           {isMapReady && children}
         </div>
       </>

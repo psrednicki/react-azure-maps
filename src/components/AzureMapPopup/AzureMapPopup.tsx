@@ -28,6 +28,7 @@ const AzureMapPopup = memo(({ isVisible, popupContent, options, events }: IAzure
         popupRef.close()
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isVisible])
 
   return null

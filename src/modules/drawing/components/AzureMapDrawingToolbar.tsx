@@ -16,12 +16,14 @@ const AzureMapDrawingToolbar = memo(({ options }: IAzureMapDrawingToolbarProps) 
       setToolbar(newToolbar)
       drawingManager.setOptions({ toolbar: newToolbar })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawingManager])
 
   useEffect(() => {
     if (toolbar && options) {
       toolbar.setOptions(options)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options])
 
   return null

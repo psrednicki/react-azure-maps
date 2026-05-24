@@ -15,7 +15,7 @@ class DataSource {
   getId = () => this.id
 }
 
-module.exports = {
+const atlas = {
   Map: jest.fn(() => ({
     controls: {
       add: jest.fn()
@@ -166,5 +166,12 @@ module.exports = {
       type: 'MultiPolygon'
     })),
     Feature: jest.fn()
+  },
+  EventEmitter: jest.fn(),
+  internal: {
+    EventEmitter: jest.fn()
   }
 }
+
+global.atlas = atlas
+module.exports = atlas

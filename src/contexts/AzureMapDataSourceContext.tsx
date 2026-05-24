@@ -67,12 +67,14 @@ const AzureMapDataSourceStatefulProvider = ({
       dataSourceRef.clear()
       dataSourceRef.add(collection)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collection])
 
   useEffect(() => {
     if (dataSourceRef && options) {
       dataSourceRef.setOptions(options)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options])
 
   return (

@@ -33,7 +33,6 @@ import atlas, {
   Control,
   BubbleLayerOptions,
   LayerOptions,
-  AuthenticationType,
   VectorTileSourceOptions
 } from 'azure-maps-control'
 import * as atlasDrawing from 'azure-maps-drawing-tools'

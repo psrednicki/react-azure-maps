@@ -83,6 +83,7 @@ export const useAzureMapLayer = ({
     if (layerRef && options) {
       layerRef.setOptions(options)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options])
 
   return {

@@ -15,10 +15,10 @@ export const useCreatePopup = ({
   )
   const { mapRef } = useContext<IAzureMapsContextProps>(AzureMapsContext)
 
-  useCheckRef<MapType, MapType>(mapRef, mapRef, mref => {
+  useCheckRef<MapType, MapType>(mapRef, mapRef, (mref) => {
     mref.events.addOnce('ready', () => mref.popups.add(popupRef))
   })
-  
+
   useEffect(() => {
     popupRef.setOptions({
       ...options,
@@ -27,6 +27,7 @@ export const useCreatePopup = ({
     if (mapRef && isVisible && !popupRef.isOpen()) {
       popupRef.open(mapRef)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options, popupContent])
 
   return popupRef

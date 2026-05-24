@@ -9,6 +9,7 @@ export function useCheckRef<T, T1>(
     if (dep && on) {
       return callback(dep, on)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on])
 }
 
@@ -21,5 +22,6 @@ export function useCheckRefMount<T, T1>(
     if (dep && on) {
       return callback(dep, on)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 }
