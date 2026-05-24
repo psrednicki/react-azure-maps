@@ -1,7 +1,7 @@
-import React, { memo, useContext, useEffect, useState, useRef } from 'react'
+import React, { memo, useRef, useEffect, useState } from 'react'
 import atlas, { Map } from 'azure-maps-control'
-import { IAzureMap, IAzureMapsContextProps, MapType } from '../../types'
-import { AzureMapsContext } from '../../contexts/AzureMapContext'
+import { IAzureMap, MapType } from '../../types'
+import { useAzureMaps } from '../../contexts/AzureMapContext'
 import { Guid } from 'guid-typescript'
 import { useCheckRef } from '../../hooks/useCheckRef'
 import { createImageSprites } from './useCreateSprites'
@@ -25,15 +25,10 @@ const AzureMap = memo(
     styleOptions,
     serviceOptions
   }: IAzureMap) => {
-    const {
-      setMapRef,
-      removeMapRef,
-      mapRef,
-      setMapReady,
-      isMapReady
-    } = useContext<IAzureMapsContextProps>(AzureMapsContext)
+    const { setMapRef, removeMapRef, mapRef, setMapReady, isMapReady } = useAzureMaps()
     const [mapId] = useState(providedMapId || Guid.create().toString())
     const mapRefSource = useRef<Map | null>(null)
+
     useEffect(() => {
       if (mapRef) {
         mapRef.setTraffic(trafficOptions)

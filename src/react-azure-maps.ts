@@ -10,7 +10,7 @@ export {
 export {
   AzureMapDataSourceContext,
   AzureMapDataSourceConsumer,
-  AzureMapDataSourceProvider,
+  AzureMapDataSourceProvider
 } from './contexts/AzureMapDataSourceContext'
 export { AzureMapVectorTileSourceProvider } from './contexts/AzureMapVectorTileSourceProvider'
 export {
@@ -20,6 +20,11 @@ export {
 } from './contexts/AzureMapLayerContext'
 export { default as AzureMapPopup } from './components/AzureMapPopup/AzureMapPopup'
 export { default as useCreatePopup } from './components/AzureMapPopup/useCreateAzureMapPopup'
+
+export { default as AzureMapDrawingManager } from './modules/drawing/components/AzureMapDrawingManager'
+export { default as AzureMapDrawingToolbar } from './modules/drawing/components/AzureMapDrawingToolbar'
+export { default as useAzureMapDrawingManager } from './modules/drawing/hooks/useAzureMapDrawingManager'
+export { useAzureMapDrawing } from './contexts/AzureMapDrawingContext/AzureMapDrawingContext'
 
 export {
   generateLinesFromArrayOfPosition,

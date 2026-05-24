@@ -1,15 +1,16 @@
-import React, { useContext, useEffect, memo } from 'react'
+import atlas from 'azure-maps-control'
+import React, { memo, useEffect } from 'react'
 
-import { IAzureMapsContextProps, MapType, IAzureMapPopup } from '../../types'
-import { AzureMapsContext } from '../../contexts/AzureMapContext'
-import { useCheckRefMount } from '../../hooks/useCheckRef'
+import { IAzureMapPopup } from '../../types'
 import { useCreatePopup } from './useCreateAzureMapPopup'
+import { useAzureMaps } from '../../contexts/AzureMapContext'
+import { useCheckRefMount } from '../../hooks/useCheckRef'
 
 const AzureMapPopup = memo(({ isVisible, popupContent, options, events }: IAzureMapPopup) => {
-  const { mapRef } = useContext<IAzureMapsContextProps>(AzureMapsContext)
+  const { mapRef } = useAzureMaps()
   const popupRef = useCreatePopup({ options, popupContent, isVisible })
 
-  useCheckRefMount<MapType, boolean>(mapRef, true, mref => {
+  useCheckRefMount<atlas.Map, boolean>(mapRef, true, (mref) => {
     events &&
       events.forEach(({ eventName, callback }) => {
         mref.events.add(eventName, popupRef, callback)

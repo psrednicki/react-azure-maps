@@ -33,8 +33,10 @@ import atlas, {
   Control,
   BubbleLayerOptions,
   LayerOptions,
+  AuthenticationType,
   VectorTileSourceOptions
 } from 'azure-maps-control'
+import * as atlasDrawing from 'azure-maps-drawing-tools'
 
 export type IAzureMapOptions = ServiceOptions &
   StyleOptions &
@@ -45,6 +47,26 @@ export type IAzureMapChildren =
   | ReactElement<IAzureMapHtmlMarker>
   | ReactElement<IAzureMapPopup>
   | ReactElement<IAzureMapDataSourceProps>
+  | ReactElement<IAzureMapDrawingManagerProps>
+
+export type IAzureMapDrawingManagerProps = {
+  options?: atlasDrawing.DrawingManagerOptions
+  events?: IAzureMapDrawingManagerEvent[]
+}
+
+export type IAzureMapDrawingManagerEvent = {
+  eventName: keyof IAzureMapDrawingManagerEvents
+  callback: (e: any) => void
+}
+
+export type IAzureMapDrawingManagerEvents = {
+  drawingchanged: (e: atlas.Shape) => void
+  drawingchanging: (e: atlas.Shape) => void
+  drawingcomplete: (e: atlas.Shape | atlas.data.Feature<atlas.data.Geometry, any>) => void
+  drawingmodechanged: (e: atlasDrawing.drawing.DrawingMode) => void
+  drawingstarted: (e: atlas.Shape) => void
+  drawingerased: (e: atlas.Shape) => void
+}
 
 export type IAzureMap = {
   children?: Array<IAzureMapChildren> | IAzureMapChildren
@@ -65,13 +87,13 @@ export type IAzureMap = {
 }
 export type IAzureCustomControls = {
   control: Control
-  controlOptions?: ControlOptions
+  controlOptions?: atlas.ControlOptions
 }
 
 export type IAzureMapControls = {
   controlName: string
   controlOptions?: Options
-  options?: ControlOptions | undefined
+  options?: atlas.ControlOptions | undefined
 }
 
 export type IAzureMapImageSprite = {
@@ -304,6 +326,24 @@ export type IAzureMapLayerType =
   | 'HtmlMarkerLayer'
   | 'custom'
 
+export type IAzureMapLayerProps = IAzureMapLayerContextState
+export type IAzureMapMouseEventRef = HtmlMarker // && other possible iterfaces
+export type IAzureMapsContextProps = IAzureMapContextState
+export type IAzureMapDataSourceProps = IAzureMapDataSourceContextState
+export type DataSourceType = atlas.source.DataSource | atlas.source.VectorTileSource
+export type LayerType = atlas.layer.SymbolLayer | atlas.layer.ImageLayer | atlas.layer.TileLayer
+export type MapType = atlas.Map
+export type GeometryType = atlas.data.Geometry
+export type FeatureType = atlas.data.Feature<atlas.data.Geometry, any>
+export type ShapeType = atlas.Shape
+export type IAzureMapFeatureVariant = 'shape' | 'feature'
+
+// Azure types
+export type AzureDataLineString = atlas.data.LineString
+export type AzureDataPosition = atlas.data.Position
+export type AzureSetCameraOptions = ((CameraOptions | CameraBoundsOptions) & AnimationOptions) | any
+export { AuthenticationType } from 'azure-maps-control'
+
 export type IAzureMapFeatureType =
   | 'Point'
   | 'MultiPoint'
@@ -330,22 +370,3 @@ export type IAzureMapFeature = {
     | atlas.data.Position[][][]
   setProperties?: Options
 }
-
-export type IAzureMapLayerProps = IAzureMapLayerContextState
-export type IAzureMapMouseEventRef = HtmlMarker // && other possible iterfaces
-export type IAzureMapsContextProps = IAzureMapContextState
-export type IAzureMapDataSourceProps = IAzureMapDataSourceContextState
-export type DataSourceType = atlas.source.DataSource | atlas.source.VectorTileSource
-export type LayerType = atlas.layer.SymbolLayer | atlas.layer.ImageLayer | atlas.layer.TileLayer
-export type MapType = atlas.Map
-export type GeometryType = atlas.data.Geometry
-export type FeatureType = atlas.data.Feature<atlas.data.Geometry, any>
-export type ShapeType = atlas.Shape
-export type IAzureMapFeatureVariant = 'shape' | 'feature'
-
-// Azure types
-export type AzureDataLineString = atlas.data.LineString
-export type AzureDataPosition = atlas.data.Position
-export type ControlOptions = atlas.ControlOptions
-export type AzureSetCameraOptions = ((CameraOptions | CameraBoundsOptions) & AnimationOptions) | any
-export { AuthenticationType } from 'azure-maps-control'
